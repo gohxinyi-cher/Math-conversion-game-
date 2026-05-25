@@ -1,0 +1,574 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>P5 Measurement Showdown Extreme</title>
+    <style>
+        :root {
+            --primary: #bc00dd;
+            --secondary: #00f0ff;
+            --success: #00ff66;
+            --error: #ff0055;
+            --bg: #0a0a16;
+            --card-bg: #13132a;
+            --text: #ffffff;
+        }
+
+        body {
+            font-family: 'Impact', 'Arial Black', sans-serif;
+            background-color: var(--bg);
+            color: var(--text);
+            margin: 0;
+            padding: 20px;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            min-height: 100vh;
+            overflow-x: hidden;
+            transition: background-color 0.15s ease-out;
+        }
+
+        body.flash-correct { background-color: rgba(0, 255, 102, 0.5) !important; }
+        body.flash-wrong { background-color: rgba(255, 0, 85, 0.5) !important; }
+
+        .game-container {
+            background: var(--card-bg);
+            border-radius: 32px;
+            box-shadow: 0 0 30px rgba(188, 0, 221, 0.3), inset 0 0 15px rgba(0, 240, 255, 0.2);
+            padding: 40px;
+            width: 100%;
+            max-width: 600px;
+            text-align: center;
+            border: 4px solid var(--primary);
+            position: relative;
+        }
+
+        .shake { animation: mega-shake 0.4s cubic-bezier(.36,.07,.19,.97) both; }
+
+        h1 {
+            color: #fff;
+            margin-top: 0;
+            font-size: 36px;
+            letter-spacing: 3px;
+            text-shadow: 0 0 10px var(--primary), 0 0 20px var(--primary);
+            font-style: italic;
+        }
+
+        .audio-controls {
+            position: absolute;
+            top: 20px;
+            right: 20px;
+            background: #24244d;
+            border: 2px solid var(--secondary);
+            color: white;
+            padding: 8px 12px;
+            border-radius: 50%;
+            cursor: pointer;
+            font-size: 18px;
+            z-index: 10;
+        }
+
+        .progress-bar {
+            background: #0a0a16;
+            border: 2px solid #24244d;
+            border-radius: 9999px;
+            height: 24px;
+            width: 100%;
+            margin-bottom: 25px;
+            overflow: hidden;
+        }
+
+        .progress-fill {
+            background: linear-gradient(90deg, var(--primary), var(--secondary));
+            height: 100%;
+            width: 0%;
+            transition: width 0.3s ease;
+        }
+
+        .stats-grid {
+            display: grid;
+            grid-template-columns: repeat(3, 1fr);
+            gap: 15px;
+            margin-bottom: 30px;
+            background: #0a0a16;
+            padding: 15px;
+            border-radius: 16px;
+            border: 1px solid #24244d;
+        }
+
+        .stat-box { display: flex; flex-direction: column; font-size: 12px; text-transform: uppercase; color: #8b8bba; }
+        .stat-val { font-size: 24px; font-weight: bold; }
+        #score-display { color: var(--success); text-shadow: 0 0 8px rgba(0,255,102,0.4); }
+        #rank-display { color: var(--secondary); text-shadow: 0 0 8px rgba(0,240,255,0.4); }
+
+        .question-box {
+            font-size: 32px;
+            margin: 40px 0;
+            min-height: 90px;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            flex-wrap: wrap;
+            gap: 10px;
+            font-family: 'Arial', sans-serif;
+        }
+
+        input[type="number"] {
+            width: 110px;
+            padding: 10px;
+            font-size: 26px;
+            font-family: 'Impact', sans-serif;
+            border: 4px solid #24244d;
+            border-radius: 16px;
+            text-align: center;
+            outline: none;
+            background: #0a0a16;
+            color: #fff;
+        }
+
+        input[type="number"]:focus { border-color: var(--secondary); box-shadow: 0 0 20px var(--secondary); }
+
+        button.action-btn {
+            background: linear-gradient(180deg, #ff00ff 0%, #bc00dd 100%);
+            color: white;
+            border: none;
+            padding: 20px 30px;
+            font-size: 24px;
+            border-radius: 20px;
+            cursor: pointer;
+            width: 100%;
+            text-transform: uppercase;
+            box-shadow: 0 6px 0 #7e0094;
+            margin-top: 10px;
+        }
+        button.action-btn:active { transform: translateY(4px); box-shadow: 0 2px 0 #7e0094; }
+
+        .difficulty-container { display: flex; gap: 20px; margin-top: 25px; }
+        
+        button.mode-btn {
+            flex: 1; padding: 20px; font-size: 20px; font-family: 'Impact', sans-serif; border-radius: 16px; cursor: pointer; border: 3px solid transparent; transition: all 0.2s; text-transform: uppercase;
+        }
+        .easy-btn { background: #00aa55; color: white; box-shadow: 0 5px 0 #006633; }
+        .hard-btn { background: #cc0044; color: white; box-shadow: 0 5px 0 #88002c; }
+        .mode-btn.selected { border-color: white; transform: translateY(2px); box-shadow: 0 2px 0 transparent !important; filter: brightness(1.3); }
+
+        .feedback { margin-top: 30px; font-size: 36px; min-height: 45px; }
+        .pop-correct { animation: mega-pop 0.5s cubic-bezier(0.175, 0.885, 0.32, 1.275) both; color: var(--success); text-shadow: 0 0 15px var(--success); }
+        .pop-wrong { animation: mega-pop 0.5s cubic-bezier(0.175, 0.885, 0.32, 1.275) both; color: var(--error); text-shadow: 0 0 15px var(--error); }
+        .particle { position: absolute; font-size: 28px; pointer-events: none; animation: fly-out 0.8s ease-out forwards; }
+        .hidden { display: none; }
+
+        .summary-table { width: 100%; border-collapse: collapse; margin-top: 20px; background: #0a0a16; border-radius: 16px; overflow: hidden; font-family: sans-serif; font-size: 14px; }
+        .summary-table th, .summary-table td { padding: 12px; text-align: left; border-bottom: 1px solid #24244d; }
+        .summary-table th { background: #24244d; color: var(--secondary); }
+
+        @keyframes mega-pop { 0% { transform: scale(0) rotate(-10deg); } 70% { transform: scale(1.3) rotate(5deg); } 100% { transform: scale(1) rotate(0deg); } }
+        @keyframes mega-shake { 10%, 90% { transform: translate3d(-6px, 0, 0); } 20%, 80% { transform: translate3d(8px, 0, 0); } 30%, 50%, 70% { transform: translate3d(-10px, 0, 0); } 40%, 60% { transform: translate3d(10px, 0, 0); } }
+        @keyframes fly-out { 0% { transform: translate(0, 0) scale(1); opacity: 1; } 100% { transform: translate(var(--x), var(--y)) scale(1.6) rotate(360deg); opacity: 0; } }
+    </style>
+</head>
+<body>
+
+<div class="game-container" id="main-box">
+    <button class="audio-controls" id="mute-btn" onclick="toggleMute()">🔊</button>
+
+    <div id="start-screen">
+        <h1 style="font-size: 42px;">⚡ CONVERSION STRIKE ⚡</h1>
+        <p style="color: #8b8bba; font-family: sans-serif; font-size: 16px;">CHOOSE YOUR ARENA DIFFICULTY & UNLEASH COGNITIVE SPEED!</p>
+        
+        <div class="difficulty-container">
+            <button class="mode-btn easy-btn selected" id="btn-easy" onclick="setDifficulty('easy')">RECRUIT<br><span style="font-size:12px; font-family:sans-serif;">Whole Numbers Arena</span></button>
+            <button class="mode-btn hard-btn" id="btn-hard" onclick="setDifficulty('hard')">LEGEND<br><span style="font-size:12px; font-family:sans-serif;">Decimals Target Mode</span></button>
+        </div>
+        <br><br>
+        <button class="action-btn" onclick="startGame()">START SHOWDOWN 🎮</button>
+    </div>
+
+    <div id="game-screen" class="hidden">
+        <div class="stats-grid">
+            <div class="stat-box"><span>Match</span><span id="question-number" class="stat-val" style="color: #fff;">1/10</span></div>
+            <div class="stat-box"><span>Score</span><span id="score-display" class="stat-val">0</span></div>
+            <div class="stat-box"><span>Rank</span><span id="rank-display" class="stat-val">#40</span></div>
+        </div>
+        
+        <div class="progress-bar">
+            <div id="progress-fill" class="progress-fill"></div>
+        </div>
+
+        <div class="question-box" id="question-container"></div>
+
+        <button id="submit-btn" class="action-btn" onclick="checkAnswer()">LOCK IT IN!</button>
+        <button id="next-btn" class="action-btn hidden" onclick="nextQuestion()">NEXT ROUND ➔</button>
+        
+        <div id="feedback" class="feedback"></div>
+    </div>
+
+    <div id="end-screen" class="hidden">
+        <h1>🏁 SHOWDOWN OVER 🏁</h1>
+        <div style="background: #0a0a16; padding: 25px; border-radius: 24px; margin: 20px 0; border: 2px solid var(--primary);">
+            <p id="final-score" style="font-size: 32px; margin: 0 0 10px 0; color: var(--success);"></p>
+            <p id="final-rank" style="font-size: 26px; margin: 0; color: var(--secondary);"></p>
+        </div>
+        
+        <table class="summary-table">
+            <thead>
+                <tr>
+                    <th>Target Question</th>
+                    <th>Your Input</th>
+                    <th>Correct Answer</th>
+                    <th>Result</th>
+                </tr>
+            </thead>
+            <tbody id="summary-body"></tbody>
+        </table>
+        <br>
+        <button class="action-btn" onclick="resetGame()">PLAY AGAIN</button>
+    </div>
+</div>
+
+<script>
+    const TOTAL_QUESTIONS = 10;
+    let currentQuestionIdx = 0;
+    let score = 0;
+    let questions = [];
+    let studentAttempts = [];
+    let currentRank = 40; 
+    let isMuted = false;
+    let gameMode = 'easy';
+    
+    let audioCtx = null;
+    let musicInterval = null;
+    let beatCount = 0;
+
+    const melodyPattern = [
+        329.63, 329.63, 0, 329.63, 0, 261.63, 329.63, 0,
+        392.00, 0, 0, 0, 196.00, 0, 0, 0,
+        261.63, 0, 0, 196.00, 0, 0, 164.81, 0,
+        220.00, 0, 246.94, 0, 233.08, 220.00, 0, 196.00
+    ];
+    const bassPattern = [
+        130.81, 130.81, 130.81, 130.81, 146.83, 146.83, 146.83, 146.83,
+        164.81, 164.81, 164.81, 164.81, 196.00, 196.00, 196.00, 196.00
+    ];
+
+    function initAudio() {
+        if (!audioCtx) audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+        if (audioCtx.state === 'suspended') audioCtx.resume();
+    }
+
+    function playTone(freq, type, duration, startVol=0.1) {
+        if (isMuted || !audioCtx || freq === 0) return;
+        try {
+            let osc = audioCtx.createOscillator();
+            let gainNode = audioCtx.createGain();
+            osc.type = type;
+            osc.frequency.setValueAtTime(freq, audioCtx.currentTime);
+            gainNode.gain.setValueAtTime(startVol, audioCtx.currentTime);
+            gainNode.gain.exponentialRampToValueAtTime(0.00001, audioCtx.currentTime + duration);
+            osc.connect(gainNode); gainNode.connect(audioCtx.destination);
+            osc.start(); osc.stop(audioCtx.currentTime + duration);
+        } catch(e) {}
+    }
+
+    function playSFXCorrect() {
+        playTone(523.25, 'square', 0.08, 0.15);
+        setTimeout(() => playTone(659.25, 'square', 0.08, 0.15), 60);
+        setTimeout(() => playTone(783.99, 'square', 0.08, 0.15), 120);
+        setTimeout(() => playTone(1046.50, 'square', 0.25, 0.2), 180);
+    }
+
+    function playSFXWrong() {
+        playTone(180, 'sawtooth', 0.15, 0.25);
+        setTimeout(() => playTone(120, 'sawtooth', 0.35, 0.25), 90); 
+    }
+
+    function startBackgroundMusic() {
+        if(musicInterval) clearInterval(musicInterval);
+        musicInterval = setInterval(() => {
+            if (isMuted) return;
+            let mNote = melodyPattern[beatCount % melodyPattern.length];
+            if(mNote > 0) playTone(mNote, 'square', 0.12, 0.04);
+            if(beatCount % 2 === 0) {
+                let bNote = bassPattern[Math.floor(beatCount / 2) % bassPattern.length];
+                playTone(bNote, 'triangle', 0.22, 0.15);
+            }
+            beatCount++;
+        }, 130); 
+    }
+
+    function stopBackgroundMusic() { if(musicInterval) clearInterval(musicInterval); }
+
+    function toggleMute() {
+        isMuted = !isMuted;
+        document.getElementById('mute-btn').innerText = isMuted ? "🔇" : "🔊";
+        if(!isMuted) initAudio();
+    }
+
+    function setDifficulty(mode) {
+        gameMode = mode;
+        document.getElementById('btn-easy').classList.remove('selected');
+        document.getElementById('btn-hard').classList.remove('selected');
+        document.getElementById(`btn-${mode}`).classList.add('selected');
+        playTone(300, 'sine', 0.08, 0.1);
+    }
+
+    const pairs = [
+        { big: 'kg', small: 'g', rate: 1000 },
+        { big: 'ℓ', small: 'mℓ', rate: 1000 },
+        { big: 'km', small: 'm', rate: 1000 },
+        { big: 'm', small: 'cm', rate: 100 }
+    ];
+
+    function generateQuestions() {
+        let generated = [];
+        let isHard = (gameMode === 'hard');
+
+        for (let i = 0; i < TOTAL_QUESTIONS; i++) {
+            let pair = pairs[Math.floor(Math.random() * pairs.length)];
+            
+            if (!isHard) {
+                let typeRand = Math.floor(Math.random() * 3);
+                
+                if (typeRand === 0) {
+                    // Type 1: Single small unit to compound split units (e.g., 1230g = 1kg 230g)
+                    let bigVal = Math.floor(Math.random() * 8) + 1;
+                    let smallVal = Math.random() < 0.5 ? Math.floor(Math.random() * (pair.rate - 100)) + 100 : Math.floor(Math.random() * 89) + 10;
+                    if (smallVal >= pair.rate) smallVal = 20;
+
+                    let totalVal = (bigVal * pair.rate) + smallVal;
+
+                    generated.push({
+                        text: `${totalVal} ${pair.small} = `, 
+                        inputs: ['big', 'small'], 
+                        labels: [pair.big, pair.small], 
+                        answers: { big: bigVal, small: smallVal },
+                        displayQ: `${totalVal} ${pair.small} ➔ ? ${pair.big} ? ${pair.small}`
+                    });
+                } else if (typeRand === 1) {
+                    // Type 2: Compound split units down to a single small unit (e.g., 1kg 20g = 1020g)
+                    let bigVal = Math.floor(Math.random() * 8) + 1;
+                    let smallVal = Math.random() < 0.5 ? Math.floor(Math.random() * 89) + 10 : Math.floor(Math.random() * (pair.rate - 100)) + 100;
+                    if (smallVal >= pair.rate) smallVal = 15;
+
+                    let ans = (bigVal * pair.rate) + smallVal;
+
+                    generated.push({
+                        text: `${bigVal} ${pair.big} ${smallVal} ${pair.small} = `, 
+                        inputs: ['ans'], 
+                        labels: [pair.small], 
+                        answers: { ans: ans },
+                        displayQ: `${bigVal}${pair.big} ${smallVal}${pair.small} ➔ ? ${pair.small}`
+                    });
+                } else {
+                    // Type 3: Large Multipliers (e.g., 21 km = 21000 m) - FIXED CROSS-UNIT ONLY
+                    let bigMultiplier = Math.floor(Math.random() * 85) + 12; 
+                    let ans = bigMultiplier * pair.rate;
+
+                    generated.push({
+                        text: `${bigMultiplier} ${pair.big} = `, 
+                        inputs: ['ans'], 
+                        labels: [pair.small], // Dynamic target variable locked strictly to smaller alternative unit
+                        answers: { ans: ans },
+                        displayQ: `${bigMultiplier} ${pair.big} ➔ ? ${pair.small}`
+                    });
+                }
+            } else {
+                // HARD MODE: Decimals Target Loop
+                let typeRand = Math.floor(Math.random() * 3);
+                
+                if (typeRand === 0) {
+                    // Type A: 1.29 kg = 1290 g
+                    let wholePart = Math.floor(Math.random() * 8) + 1;
+                    let decPart = Math.random() < 0.5 ? Math.floor(Math.random() * 90) + 10 : "0" + (Math.floor(Math.random() * 89) + 10); 
+                    let decVal = parseFloat(`${wholePart}.${decPart}`);
+                    let ans = Math.round(decVal * pair.rate);
+                    
+                    generated.push({
+                        text: `${decVal} ${pair.big} = `, inputs: ['ans'], labels: [pair.small], answers: { ans: ans },
+                        displayQ: `${decVal} ${pair.big} ➔ ? ${pair.small}`
+                    });
+                } else if (typeRand === 1) {
+                    // Type B: 129 g = 0.129 kg
+                    let smallVal = Math.random() < 0.5 ? Math.floor(Math.random() * 899) + 101 : Math.floor(Math.random() * 8999) + 1001;
+                    if (smallVal % 10 === 0) smallVal += 3; 
+                    let ans = parseFloat((smallVal / pair.rate).toFixed(3));
+                    
+                    generated.push({
+                        text: `${smallVal} ${pair.small} = `, inputs: ['ans'], labels: [pair.big], answers: { ans: ans },
+                        displayQ: `${smallVal} ${pair.small} ➔ ? ${pair.big}`
+                    });
+                } else {
+                    // Type C: 1 kg 29 g = 1.029 kg
+                    let bigVal = Math.floor(Math.random() * 8) + 1;
+                    let smallVal = Math.random() < 0.5 ? Math.floor(Math.random() * 89) + 11 : Math.floor(Math.random() * 899) + 101;
+                    let ans = parseFloat((bigVal + (smallVal / pair.rate)).toFixed(3));
+                    
+                    generated.push({
+                        text: `${bigVal} ${pair.big} ${smallVal} ${pair.small} = `, inputs: ['ans'], labels: [pair.big], answers: { ans: ans },
+                        displayQ: `${bigVal}${pair.big} ${smallVal}${pair.small} ➔ ? ${pair.big}`
+                    });
+                }
+            }
+        }
+        return generated;
+    }
+
+    function startGame() {
+        initAudio();
+        startBackgroundMusic();
+        
+        document.getElementById('start-screen').classList.add('hidden');
+        document.getElementById('game-screen').classList.remove('hidden');
+        questions = generateQuestions();
+        currentQuestionIdx = 0; score = 0; currentRank = 40; studentAttempts = [];
+        showQuestion();
+    }
+
+    function showQuestion() {
+        const q = questions[currentQuestionIdx];
+        document.getElementById('question-number').innerText = `${currentQuestionIdx + 1}/${TOTAL_QUESTIONS}`;
+        document.getElementById('score-display').innerText = score;
+        document.getElementById('rank-display').innerText = `#${currentRank}`;
+        document.getElementById('progress-fill').style.width = `${(currentQuestionIdx / TOTAL_QUESTIONS) * 100}%`;
+        
+        let container = document.getElementById('question-container');
+        container.innerHTML = `<span>${q.text}</span>`;
+        
+        q.inputs.forEach((inputName, idx) => {
+            container.innerHTML += `<input type="number" step="any" id="input-${inputName}" autocomplete="off"> <span>${q.labels[idx]}</span>`;
+        });
+
+        document.getElementById('submit-btn').classList.remove('hidden');
+        document.getElementById('next-btn').classList.add('hidden');
+        document.getElementById('feedback').innerText = '';
+    }
+
+    function createExplosion() {
+        const emojis = ['⭐', '🏆', '🎉', '🔥', '✨'];
+        const mainBox = document.getElementById('main-box');
+        for(let i=0; i<25; i++) {
+            let p = document.createElement('div');
+            p.className = 'particle'; p.innerText = emojis[Math.floor(Math.random()*emojis.length)];
+            p.style.left = `50%`; p.style.top = `40%`;
+            p.style.setProperty('--x', `${(Math.random() - 0.5) * 500}px`);
+            p.style.setProperty('--y', `${(Math.random() - 0.7) * 500}px`);
+            mainBox.appendChild(p);
+            setTimeout(() => p.remove(), 800);
+        }
+    }
+
+    function checkAnswer() {
+        const q = questions[currentQuestionIdx];
+        let isCorrect = true;
+        let studentAnsText = [];
+        let correctAnsText = [];
+
+        q.inputs.forEach(inputName => {
+            let inputEl = document.getElementById(`input-${inputName}`);
+            let studentVal = parseFloat(inputEl.value);
+            let targetVal = q.answers[inputName];
+            
+            studentAnsText.push(`${isNaN(studentVal) ? 0 : studentVal}${q.labels[q.inputs.indexOf(inputName)]}`);
+            correctAnsText.push(`${targetVal}${q.labels[q.inputs.indexOf(inputName)]}`);
+
+            if (studentVal !== targetVal) isCorrect = false;
+            inputEl.disabled = true;
+        });
+
+        const feedbackEl = document.getElementById('feedback');
+        
+        if (isCorrect) {
+            score++;
+            playSFXCorrect();
+            feedbackEl.innerText = "🔥 PERFECT! +100 PTS";
+            feedbackEl.className = "feedback pop-correct";
+            
+            document.body.classList.add('flash-correct');
+            setTimeout(() => document.body.classList.remove('flash-correct'), 200);
+            createExplosion();
+            
+            currentRank = Math.max(1, currentRank - Math.floor(Math.random() * 6) - 4);
+        } else {
+            playSFXWrong();
+            feedbackEl.innerText = `WRONG! CORRECT: ${correctAnsText.join(' ')}`;
+            feedbackEl.className = "feedback pop-wrong";
+            
+            document.body.classList.add('flash-wrong');
+            document.getElementById('main-box').classList.add('shake');
+            setTimeout(() => {
+                document.body.classList.remove('flash-wrong');
+                document.getElementById('main-box').classList.remove('shake');
+            }, 400);
+
+            currentRank = Math.min(50, currentRank + Math.floor(Math.random() * 2) + 1);
+        }
+
+        studentAttempts.push({
+            question: q.displayQ.split('➔')[0], student: studentAnsText.join(' '),
+            correct: correctAnsText.join(' '), status: isCorrect ? '✅' : '❌'
+        });
+
+        document.getElementById('submit-btn').classList.add('hidden');
+        document.getElementById('next-btn').classList.remove('hidden');
+        document.getElementById('rank-display').innerText = `#${currentRank}`;
+        document.getElementById('score-display').innerText = score;
+    }
+
+    function nextQuestion() {
+        playTone(450, 'sine', 0.05, 0.1);
+        currentQuestionIdx++;
+        if (currentQuestionIdx < TOTAL_QUESTIONS) {
+            showQuestion();
+        } else {
+            endGame();
+        }
+    }
+
+    function endGame() {
+        stopBackgroundMusic();
+        playTone(523, 'square', 0.15, 0.15);
+        setTimeout(() => playTone(659, 'square', 0.15, 0.15), 100);
+        setTimeout(() => playTone(783, 'square', 0.4, 0.2), 200);
+
+        document.getElementById('game-screen').classList.add('hidden');
+        document.getElementById('end-screen').classList.remove('hidden');
+        
+        let finalRankCalculated = score === TOTAL_QUESTIONS ? 1 : (score >= 8 ? 3 : (score >= 5 ? 11 : 27));
+        
+        document.getElementById('final-score').innerText = `TOTAL HITS: ${score} / ${TOTAL_QUESTIONS}`;
+        document.getElementById('final-rank').innerText = `🏆 FINAL STANDING: RANK #${finalRankCalculated}`;
+
+        const tbody = document.getElementById('summary-body');
+        tbody.innerHTML = "";
+        studentAttempts.forEach(attempt => {
+            let row = `<tr>
+                <td>${attempt.question}</td>
+                <td>${attempt.student}</td>
+                <td>${attempt.correct}</td>
+                <td>${attempt.status}</td>
+            </tr>`;
+            tbody.innerHTML += row;
+        });
+
+        reportToSLS(score, studentAttempts);
+    }
+
+    function resetGame() {
+        document.getElementById('end-screen').classList.add('hidden');
+        document.getElementById('start-screen').classList.remove('hidden');
+    }
+
+    function reportToSLS(finalScore, detailedAttempts) {
+        const messagePayload = {
+            action: "submitScore", score: finalScore, maxScore: TOTAL_QUESTIONS,
+            completed: true, detailedBreakdown: detailedAttempts
+        };
+        if (window.parent && window.parent !== window) {
+            window.parent.postMessage(JSON.stringify(messagePayload), "*");
+        }
+    }
+</script>
+
+</body>
+</html>
